@@ -3,14 +3,18 @@
 import re
 import os
 import argparse
+#import numba
 import numpy as np
 import pandas as pd
 from scipy.optimize import least_squares
 from pybaselines import Baseline
-from scipy.signal import find_peaks, peak_widths
+from scipy.signal import find_peaks, peak_widths, argrelmin, argrelmax
+from scipy.ndimage import gaussian_filter1d
 from scipy.special import erf
+from statsmodels.stats.stattools import durbin_watson as dwtest
 import matplotlib.pyplot as plt
 import seaborn as sns
+import time
 
 #GLOBAL LIST
 header1 = ["time","potential"]
@@ -18,38 +22,176 @@ header2 = ["mol","solvent","distribution","A","x0","sigma","alpha"]
 mol_list = list()
 
 #FUNCTIONS
-def merge_intervals(intervals):
-    starts = intervals[:,0]
-    ends = np.maximum.accumulate(intervals[:,1])
-    valid = np.zeros(len(intervals) + 1, dtype=bool)
-    valid[0] = True
-    valid[-1] = True
-    valid[1:-1] = starts[1:] >= ends[:-1]
-    return np.vstack((starts[:][valid[:-1]], ends[:][valid[1:]])).T
+#Check if the first and last data points are outlier
+def pre_process_signal(s):
+    _signal = np.copy(s)
+    _x0_len = round(0.01*len(s))
+    _y_max = 0.01*np.abs(np.max(s)-np.min(s))
+    _y0_med = np.median(s[:_x0_len])
+    _y0_gap = np.abs(s[0]-_y0_med)
+    _y1_med = np.median(s[-_x0_len:])
+    _y1_gap = np.abs(s[-1]-_y1_med)
 
-def proto_regions(p,w,r):
-    shift = 0
-    reg_min = np.clip(p-np.ceil(w+shift),0,len(r)-1)
-    reg_max = np.clip(p+np.ceil(w+shift),0,len(r)-1)
-    return merge_intervals(np.stack((reg_min,reg_max),axis=-1).astype(int))
+    if _y0_gap > _y_max:
+        _signal[0] = _y0_med
+    if _y1_gap > _y_max:
+        _signal[-1] = _y1_med
+    return _signal
 
-def find_regions(s):
-    _prom_p = 0.05*s.max()
-    _prom_n = 0.9*(-s).max()
-    _peaks_p, _ = find_peaks(s,prominence=_prom_p)
-    _peaks_n, _ = find_peaks(-s,prominence=_prom_n,height=0.4)
-    _widths_p = peak_widths(s, _peaks_p, rel_height=0.5)[0]
-    _widths_n = peak_widths(-s, _peaks_n, rel_height=0.5)[0]
-    _peaks = np.append(_peaks_p,_peaks_n)
-    _widths = np.append(_widths_p,_widths_n)
-#    _max_half_window = np.mean(_widths[_widths<100])/2
-    _max_half_window = np.max(_widths[_widths<len(s)/50])
-#    _max_half_window = np.clip(_widths.max(),10,100)
-#    print(_widths)
-    print(_max_half_window)
-    print(len(s))
-    return [proto_regions(_peaks,_widths,s),_max_half_window]
+###############################################################################
+#Autocorrelation 
+def r2_fct(s):
+    _r2 = ((2-dwtest(s))**2)/4
+    return _r2
 
+#Basic BEADS for the autocorrelation plot
+def r2_beads(f_cut,s):
+    _asym =1.0 
+    _fp = True
+    _hw = None
+
+    _bl, _p = baseline_fitter.beads(
+            s,
+            freq_cutoff=f_cut,
+            fit_parabola=_fp,
+            asymmetry=_asym,
+            smooth_half_window=_hw
+            )
+    _s_corr = s - _bl
+    _r2 = r2_fct(_s_corr)
+    return _r2
+
+def log_transform(s,epsilon):
+    return np.log10(s-np.min(s)+epsilon)
+
+#Frequency cutoff for BEADS
+def fcutoff_beads(s):
+    tic = time.perf_counter()
+    
+    # log transform of the signal
+    _z = log_transform(s,1)
+
+    _freq_cutoff_range = np.geomspace(0.00001, 0.5, num=1000, endpoint=False)
+    
+    r2_func = lambda x: r2_beads(x,_z)
+    vr2_func = np.vectorize(r2_func)
+    r2_val = vr2_func(_freq_cutoff_range)   # y-data
+
+    smooth = gaussian_filter1d(r2_val,25)
+    smooth_d1 = np.gradient(smooth)
+    smooth_d2 = np.gradient(np.gradient(smooth))
+    infls = np.where(np.diff(np.sign(smooth_d2)))[0]
+    rel_min_d1 = argrelmin(smooth_d1)[0]
+    rel_max_d1 = argrelmax(smooth_d1)[0]
+    # How do we find the right inflection point?
+    d1_min = np.argmin(smooth_d1[infls])
+    if d1_min == 0:
+        if len(infls) == 2:
+            infl_plateau = _freq_cutoff_range[infls[d1_min]]
+            _freq_cutoff = 0.10*infl_plateau    #0.25
+        else:
+            infl_plateau = _freq_cutoff_range[infls[d1_min+1]]
+            _freq_cutoff = 0.75*infl_plateau
+    else:
+        thresh_d1 = smooth_d1[infls[d1_min-1]]
+        if ((thresh_d1 < -4E-04) and (d1_min > 2)):
+            infl_plateau = _freq_cutoff_range[infls[d1_min-3]]
+            infl_min = _freq_cutoff_range[infls[d1_min-2]]
+            shift_factor = 0.20#0.1/np.log(len(s))*np.log(20)
+        else:
+            infl_plateau = _freq_cutoff_range[infls[d1_min-1]]
+            infl_min = _freq_cutoff_range[infls[d1_min]]
+            shift_factor = 0.05#0.1/np.log(len(s))*np.log(20)
+        infl_shift = shift_factor*(infl_min-infl_plateau)
+        _freq_cutoff = infl_plateau + infl_shift #1.50*infl_plateau
+    r2_ymin = r2_val[infls[d1_min-1]]-0.05  #only for the r2 plot limit
+
+    toc = time.perf_counter()
+    print(f"Autocorrelation in {toc-tic:0.4f} seconds")
+    fi_r2_val = r2_beads(_freq_cutoff,_z)
+    print(f"{'r2 value:':<20}{fi_r2_val:0.4f}")
+
+    
+    if args.show or args.print:
+        xx = _freq_cutoff_range
+        yy = r2_val
+        fig = plt.figure(figsize=[6.4,9.6])
+        gs = fig.add_gridspec(3, hspace=0)
+        axs = gs.subplots(sharex=True)
+        axs[0].semilogx(xx, yy, marker='.', ls='',label=r'$r^2$',ms=3)
+        axs[0].semilogx(xx, smooth, marker='', ls='-',
+                        label=r'$r^2_\text{smooth}$',ms=3)
+        axs[1].semilogx(xx, smooth_d1, label='First Derivative')
+        axs[2].semilogx(xx, smooth_d2, label='Second Derivative')
+        for ax in axs.flat:
+            for i, infl in enumerate(infls, 1):
+                ax.axvline(x=xx[infl], c='k')#, label=f'Inflection Point {i}')
+            ax.axvline(x=_freq_cutoff,c='tab:red',ls='dashed'),
+            ax.label_outer()
+        for md1 in rel_min_d1:
+            axs[1].axvline(x=xx[md1],ymax=0.5,c='tab:pink',ls='dashed')
+        for md1 in rel_max_d1:
+            axs[1].axvline(x=xx[md1],ymin=0.5,c='tab:green',ls='dashed')
+        axs[0].annotate(f'{fi_r2_val:0.4f}',
+                        xy=(_freq_cutoff,1.01),
+                        xycoords=("data","axes fraction"),
+                        ha='center',
+                        color='tab:red'
+                        )
+        axs[2].set_xlabel('Cutoff frequency')
+        axs[0].set_ylabel(r'$r^2_{y-b}$')
+        axs[1].set_ylabel(r"$r^2_{y-b}$'")
+        axs[2].set_ylabel(r"$r^2_{y-b}$''")
+        axs[0].set_ylim(r2_ymin,1.0)
+        axs[1].ticklabel_format(axis="y", style="sci", scilimits=[0,0])
+        axs[2].ticklabel_format(axis="y", style="sci", scilimits=[0,0])
+        axs[0].legend()
+        plt.tight_layout()
+        if args.show:
+            plt.show()
+        if args.print:
+            filename = os.path.splitext(os.path.basename(path))[0]
+            plt.savefig(f"r2_plots/{filename}_r2.png")
+        plt.close()
+    return _freq_cutoff
+
+###############################################################################
+#BEADS baseline correction
+def beads(s):
+    # Read Navarro-Huerta et al (2017)
+    # Section 3.2: Monitoring the autocorrelation to explore the BEADS
+    #              working parameters
+    # 3.3.2. Chromatograms involving peaks with extremely different magnitude
+    # Section 3.4: Autocorrelation plot using the baseline-corrected signal
+    # Section 3.5: Application of the assisted BEADS
+
+    print(f"{'Data points:':<20}{len(s):d}")
+
+    _fcut = fcutoff_beads(s)#0.005*2000/len(s)
+    print(f"{'Cutoff frequency:':<20}{_fcut:E}")
+
+    _asym =1.0 
+    print(f"{'Asymmetry:':<20}{_asym:0.1f}")
+
+    _fp = True
+    print(f"{'Fit parabola:':<20}{str(_fp):s}")
+
+    _hw = None
+    print(f"{'Half window:':<20}{str(_hw):s}")
+
+    tic = time.perf_counter()
+    _bl, _p = baseline_fitter.beads(
+            s,
+            freq_cutoff=_fcut,
+            fit_parabola=_fp,
+            asymmetry=_asym,
+            smooth_half_window=_hw
+            )
+    toc = time.perf_counter()
+    print(f"Baseline correction in {toc-tic:0.4f} seconds")
+    return [_bl,_p]
+
+###############################################################################
 #Gaussian function
 def gauss(x, params):
     amp, x0, sigma = params
@@ -110,13 +252,14 @@ def lsq_skew_norm_fit(x,y):
         bA = [-np.inf,0]
     else:
         bA = [0,np.inf]
-    bounds = ([bA[0],tau0-0.1,0,-np.inf],[bA[1],tau0+0.1,np.inf,np.inf])
+#    bounds = ([bA[0],tau0-0.1,0,-np.inf],[bA[1],tau0+0.1,np.inf,np.inf])
+    bounds = ([bA[0],tau0-sigma0,0,-np.inf],[bA[1],tau0+sigma0,np.inf,np.inf])
     res_robust = least_squares(lsq_eq, p0, loss="soft_l1",
                                f_scale=0.1, args=(skew_norm,x,y),
                                bounds=bounds)
     return res_robust.x
 
-
+###############################################################################
 #PARSER
 #Create parser
 parser = argparse.ArgumentParser(prog='hplc_parser',\
@@ -128,7 +271,15 @@ parser.add_argument("filename",
 
 parser.add_argument('-s','--show',
         default=0, action='store_true',
-        help='show the plot window')
+        help='show the plot windows')
+
+parser.add_argument('-p','--print',
+        default=0, action='store_true',
+        help='print the plots')
+
+parser.add_argument('-e','--export_bldata',
+        default=0, action='store_true',
+        help='export the baseline corrected data to filename_bl.txt')
 
 parser.add_argument('-o','--output_csv',
         default=0, action='store_true',
@@ -185,29 +336,26 @@ print(path)
 data =  np.loadtxt(path,skiprows=7)
 xdata = data[:,0]
 ydata_ini = data[:,1]
-signal = np.copy(ydata_ini)
-
-#determine the parameter value for the baseline correction
-regions, max_half_window = find_regions(signal)
+signal = pre_process_signal(ydata_ini)
 
 #baseline correction
 if do_bl:
     baseline_fitter = Baseline(x_data=xdata)
-    baseline, params = baseline_fitter.custom_bc(
-            signal,
-            "snip",
-            regions=regions,
-            sampling=2,
-            method_kwargs={"max_half_window": max_half_window,
-                            "decreasing": True,
-                            "smooth_half_window": 5,
-                            },
-            lam=1e0
-            )
-    ydata = data[:,1] - baseline
+    baseline, params = beads(signal)
+    ydata = signal - baseline
 else:
-    ydata = data[:,1]
+    ydata = signal
 ajusted_data = np.array([xdata,ydata]).T
+
+#if export_bldata is given - txt generation of the bl corrected chromatogram
+if args.export_bldata and do_bl:
+    filename = os.path.splitext(os.path.basename(path))[0]
+    line1 = "Baseline corrected chromatogram of:\n"
+    header = line1 + filename +"\n\n\n\n\n" 
+    np.savetxt(filename+"_bl.txt", ajusted_data,
+               delimiter = ' ',
+               header=header
+              )
 
 #if output_csv is given - csv generation of the chromatogram
 if args.output_csv:
@@ -288,7 +436,7 @@ if fit_data:
         df.to_csv(outname+"_"+mol+".csv", index=False, header=header2)
 
 
-if args.show:
+if args.show or args.print:
     palette = sns.color_palette("colorblind")
     sns.set_palette(palette)
 
@@ -305,10 +453,19 @@ if args.show:
         plt.plot(x_robust, y_robust_sn, ls='-.', c=palette[3], lw=2.0,
                  label='robust skew-normal fit')
 
+    plt.annotate(f"{'# data pts:'}{len(xdata):>6d}",
+                 xy=(1.0,1.01),
+                 xycoords=("axes fraction"),
+                 ha='right',
+                 color='tab:red'
+                )
     plt.legend()
     plt.xlabel('Time (min.)')
     plt.ylabel('Intensity (a.u.)')
-    plt.show()
-#    filename = os.path.splitext(os.path.basename(path))[0]
-#    plt.savefig(f"images/{filename}.png")
-#    print("")
+    plt.tight_layout()
+    if args.show:
+        plt.show()
+    if args.print:
+        filename = os.path.splitext(os.path.basename(path))[0]
+        plt.savefig(f"images/{filename}.png")
+    print("")
