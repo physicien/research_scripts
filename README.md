@@ -71,8 +71,8 @@ Each subdirectory contains a `log_reader.py` (parses output files) and `data_par
 
 | Script | Purpose |
 |---|---|
-| `elec_sym/elec_sym.py` | Reads ORCA `.fchk` files, assigns symmetry labels to MOs using `posym` |
-| `mode_sym/mode_sym.py` | Reads ORCA `.hess` files, assigns symmetry labels to each normal mode using `posym` |
+| `elec_sym.py` | Reads ORCA `.fchk` files, assigns symmetry labels to MOs using `posym` |
+| `mode_sym.py` | Reads ORCA `.hess` files, assigns symmetry labels to each normal mode using `posym` |
 
 ## `thesis/` — Thesis analysis and figures
 
