@@ -53,8 +53,8 @@ Each subdirectory contains a `log_reader.py` (parses output files) and `data_par
 | Subdirectory | Contents |
 |---|---|
 | `energetics/` | 14 publication-quality scripts: E(N), HOMO–LUMO gap, IP, EA, polarizability, hardness, softness, chemical potential, electrostatic/nuclear repulsion tensors |
-| `2025-10-15_IC/` | Raman spectra and density of states (graphene/IC) |
-| `not_sure/` | UV-Vis absorption spectra |
+| `2025-10-15_IC/` | Raman spectra and density of states used on the poster presented at the Grande Conférence de l'Institut Courtois (2025) |
+| `spectroscopy/` | UV-Vis absorption spectra |
 | `to_adapt/` | Scripts needing updates: isotope efficiency, before/after comparisons, etc. |
 
 ## `intermol_dist/` — Intermolecular distance analysis
