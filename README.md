@@ -55,7 +55,7 @@ Each subdirectory contains a `log_reader.py` (parses output files) and `data_par
 | `energetics/` | 14 publication-quality scripts: E(N), HOMO–LUMO gap, IP, EA, polarizability, hardness, softness, chemical potential, electrostatic/nuclear repulsion tensors |
 | `2025-10-15_IC/` | Raman spectra and density of states used on the poster presented at the Grande Conférence de l'Institut Courtois (2025) |
 | `spectroscopy/` | UV-Vis absorption spectra |
-| `to_adapt/` | Scripts needing updates: `graph_before_after.py` (C130 HPLC chromatogram with UV-Vis absorption spectra before and after purification), `graph_ab.py`, `graph_ab_exp.py`, `graph_abpol_exp.py` (pair-potential `ab` model from *J. Phys. Chem. C* 2024, 128, 13283), `graph_isoeff.py` (isotropic vs effective polarizability, `α̅` and `α_eff = α_iso − α_ani/6`), `graph_NA.py` (effective number of atoms `N_A = α_iso × IE²` vs N) |
+| `to_adapt/` | Scripts needing updates: HPLC before/after purification comparison, pair-potential `ab` model (*J. Phys. Chem. C* 2024, 128, 13283), isotropic vs effective polarizability, effective number of atoms from polarizability and ionization energy |
 
 ## `intermol_dist/` — Intermolecular distance analysis
 
