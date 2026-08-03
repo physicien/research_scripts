@@ -114,4 +114,5 @@ Each subdirectory contains a `log_reader.py` (parses output files) and `data_par
 
 | Script | Purpose |
 |---|---|
+| `count_files.sh` | Counts how many times each unique filename occurs in a list of paths |
 | `count_sym.sh` | Counts D-symmetry point groups (D2, D2h, … D6d) in a database file |
