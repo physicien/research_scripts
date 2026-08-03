@@ -28,6 +28,11 @@ All scripts follow the same pattern: source `bash_functions.sh`, copy inputs to 
 | `preOPT_run_orca.sbatch` | Pre-optimisation at lower basis set |
 | `reOPT_run_orca.sbatch` | Re-optimisation with larger basis set (reads previous MOs) |
 | `docker_run_orca.sbatch` | Dimer/docking calculation (GFN-xTB or DFT) |
+| `xtb_run_orca.sbatch` | Geometry optimisation at GFN-xTB, saving the result back to `xyz/` |
+| `qmmm_run_orca.sbatch` | Two-layer ONIOM QM/QM2 optimisation; `active_atoms` freezes the low layer |
+| `scf_run_orca.sbatch` | Closed-shell reference SCF, producing a converged `.gbw` guess |
+| `bs_run_orca.sbatch` | Broken-symmetry exchange coupling with Yamaguchi projection |
+| `gsf_run_orca.sbatch` | Ground state plus frequencies at a fixed geometry (reads MOs) |
 
 ## `beDeft/` — Electron–phonon coupling
 
