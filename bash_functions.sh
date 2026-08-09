@@ -230,14 +230,28 @@ run_beDeft() {
     return 1
   fi
 
-  local ti tf
+  local ti tf rc
   trap 'sig_handler_USR1' USR1
   ti=$(time_now)
   section_title "$title"
   printf '%-50s... ' "$description"
   mpirun -n "$SLURM_NTASKS" "$ROOTBEDEFT/beDeft" "$file" > log_beDeft
-  wait
+  rc=$?
   tf=$(time_now)
+
+  # The status has to be read straight after mpirun. A bare "wait" used to
+  # follow this line and always returns 0, which discarded it.
+  if (( rc != 0 )); then
+    printf "FAILED (%7s sec)\n\n" "$(time_dif1 "$ti" "$tf")"
+    line_separator
+    echo "ERROR: beDeft on $file exited with status $rc."
+    echo "Last lines of log_beDeft:"
+    tail -n 20 log_beDeft
+    line_separator
+    salvage_workdir
+    exit 1
+  fi
+
   printf "done (%7s sec)\n\n" "$(time_dif1 "$ti" "$tf")"
 }
 
@@ -257,6 +271,38 @@ load_orca() {
   export RSH_COMMAND="/usr/bin/ssh -x"
 }
 
+# Return the working directory to the launch directory before an early exit.
+#
+# Jobs compute in $WORKDIR under $SLURM_TMPDIR, which Slurm purges when the job
+# ends, and every script moves it back on its last line. Exiting before that
+# line would destroy exactly the output needed to diagnose the failure, so the
+# failure path calls this first. Idempotent, so the trailing mv in each script
+# still works untouched on the success path.
+salvage_workdir() {
+  [[ -n "$WORKDIR" && -d "$WORKDIR" ]] || return 0
+  local joblog="$LAUNCHDIR/${BASENAME}_${SLURM_JOB_ID}.log"
+  [[ -f "$joblog" ]] && mv "$joblog" "$WORKDIR"
+  mv "$WORKDIR" "$LAUNCHDIR"
+}
+
+# Report a failed ORCA step, rescue its output, and stop the whole job.
+#
+# Without this a script running several calculations in serial carries on to
+# the next one with a missing or truncated intermediate and still exits 0, so
+# the failure is invisible to Slurm and the wall time is spent on work that is
+# already dead.
+orca_failed() {
+  local name="$1"
+  local rc="$2"
+  line_separator
+  echo "ERROR: $name did not terminate normally (orca exit status $rc)."
+  echo "Last lines of $name.out:"
+  tail -n 20 "$name".out
+  line_separator
+  salvage_workdir
+  exit 1
+}
+
 # ORCA running function + timing + output formating
 run_orca() {
   local name="$1"
@@ -268,18 +314,30 @@ run_orca() {
     return 1
   fi
   if [[ -z "$EBROOTORCA" ]]; then
-    echo "Error: EBROOTORCA is not set — has load_orca been called?" >&2
+    echo "Error: EBROOTORCA is not set, has load_orca been called?" >&2
     return 1
   fi
 
-  local ti tf
+  local ti tf pid rc
   trap 'sig_handler_USR1' USR1
   ti=$(time_now)
   section_title "$title"
   printf '%-50s... ' "$description"
   $EBROOTORCA/orca "$name".inp >& "$name".out &
-  wait
+  pid=$!
+  wait "$pid"
+  rc=$?
   tf=$(time_now)
+
+  # Wait on the pid, never bare: "wait" with no argument returns 0 by
+  # definition and threw the status away. The banner is checked as well,
+  # because ORCA exits 0 on some failures and the status alone therefore
+  # misses them.
+  if (( rc != 0 )) || ! grep -q "ORCA TERMINATED NORMALLY" "$name".out; then
+    printf "FAILED (%7s sec)\n\n" "$(time_dif1 "$ti" "$tf")"
+    orca_failed "$name" "$rc"
+  fi
+
   printf "done (%7s sec)\n\n" "$(time_dif1 "$ti" "$tf")"
 }
 
@@ -291,7 +349,7 @@ molden_orca() {
     return 1
   fi
   if [[ -z "$EBROOTORCA" ]]; then
-    echo "Error: EBROOTORCA is not set — has load_orca been called?" >&2
+    echo "Error: EBROOTORCA is not set, has load_orca been called?" >&2
     return 1
   fi
   "$EBROOTORCA/orca_2mkl" "$name" -molden
