@@ -128,6 +128,23 @@ EOM
   fi
 }
 
+# Setup of the ORCA implicit solvation keyword
+#
+# Same shape as usesym_simple_setup: one switch, and $solv is empty when it is
+# off so the simple keyword line can carry it unconditionally. The model is a
+# parameter because it is method-dependent, CPCM or SMD for DFT and ALPB or
+# GBSA for the xTB Hamiltonians.
+usesolv_setup() {
+  local use_solv=$1
+  local model=$2
+  local solvent=$3
+  if $use_solv; then
+    solv="$model($solvent)"
+  else
+    solv=""
+  fi
+}
+
 # Frequency grid for polarizabily array
 freq_grid() {
   local -i root=$1
