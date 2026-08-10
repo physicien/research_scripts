@@ -369,8 +369,14 @@ run_orca() {
 # alone spent 59 minutes and produced one with zero imaginary modes against
 # ORCA's five. ORCA 6.1.1 documents no single-point Hessian interface.
 #
-# Reads $xyzfile, $charge, $mult, $stack_mem, $xtbsolv and $SLURM_NTASKS from
-# the submission script, in the same way the input heredocs there do.
+# Reads $xyzfile, $charge, $mult, $hess_level, $stack_mem, $xtbsolv and
+# $SLURM_NTASKS from the submission script, in the same way the input heredocs
+# there do.
+#
+# $hess_level is the ancopt level --bhess optimises at, from crude through
+# normal to extreme. Raise it when a structure comes back with a small
+# imaginary mode: a minimum of one level can be a shallow saddle at the next,
+# and that costs a vibrational degree of freedom out of the entropy sum.
 #
 # $stack_mem is the OpenMP stack, which is a separate quantity from ORCA's
 # $max_mem and has to be set large enough for the system at hand: with the
@@ -397,13 +403,36 @@ run_xtb_sph() {
 
   # xtb counts unpaired electrons, not multiplicity.
   uhf=$(( mult - 1 ))
+
+  # Modes below xtb's imaginary threshold are dropped from the thermochemistry
+  # rather than inverted, which costs a vibrational degree of freedom and makes
+  # that structure's entropy incomparable with the rest of its arm. Bursch et
+  # al. 2022 sec. 3.2 recommends inverting small imaginary modes instead,
+  # warning that omitting them "can inconsistently change the number of degrees
+  # of freedom". Lowering $imag_thr past such a mode is how that is done here.
+  # It is a per-structure decision, so it is left empty by default.
+  # Both knobs are optional, so neither may reach xtb as an empty argument:
+  # `--bhess ""` is not the same as `--bhess`.
+  local runtype="--bhess"
+  [[ -n "$hess_level" ]] && runtype="--bhess $hess_level"
+
+  local xtbinput=""
+  if [[ -n "$imag_thr" ]]; then
+    cat << EOF > "$name".xtbinp
+\$thermo
+    imagthr=$imag_thr
+\$end
+EOF
+    xtbinput="--input $name.xtbinp"
+  fi
   ulimit -s unlimited
   export OMP_STACKSIZE="$stack_mem"
   export OMP_NUM_THREADS=$SLURM_NTASKS
   export OMP_MAX_ACTIVE_LEVELS=1
 
-  $EBROOTORCA/otool_xtb "$xyzfile" --bhess --chrg "$charge" --uhf "$uhf" \
-    -P "$SLURM_NTASKS" --namespace "$name" $xtbsolv >& "$name".out
+  $EBROOTORCA/otool_xtb "$xyzfile" $runtype --chrg "$charge" \
+    --uhf "$uhf" -P "$SLURM_NTASKS" --namespace "$name" $xtbsolv $xtbinput \
+    >& "$name".out
   rc=$?
   tf=$(time_now)
 

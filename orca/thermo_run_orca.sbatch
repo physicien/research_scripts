@@ -24,7 +24,8 @@ ibasis=
 xyzfile=$file.xyz
 storage=$SLURM_TMPDIR
 method=GFN2-xTB
-max_mem=750
+hess_level=normal
+imag_thr=
 stack_mem=4G
 charge=0
 mult=1
@@ -97,6 +98,10 @@ print_inp "XYZ file" $xyzfile
 print_inp "Geometry level" $ibasis
 print_inp "Hessian method" $method
 print_inp "Hessian type" "single-point (--bhess)"
+print_inp "Optimisation level" $hess_level
+if [[ -n "$imag_thr" ]]; then
+  print_inp "Imaginary threshold" "$imag_thr cm-1"
+fi
 print_inp "Charge" $charge
 print_inp "Multiplicity" $mult
 print_inp "Use solvation" $usesolv
