@@ -121,7 +121,6 @@ print_inp "Degeneracy threshold" $dthresh
 print_inp "Charge" $charge
 print_inp "Multiplicity" $mult
 print_inp "Solvent" $solvent
-print_inp "Use Symmetry" $usesym
 printf "\n"
 
 run_orca $OPT_NAME "GEOMETRY OPTIMIZATION" "Geometry optimization"
