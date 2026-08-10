@@ -23,13 +23,14 @@ xyzdir=xyz
 ibasis=
 xyzfile=$file.xyz
 storage=$SLURM_TMPDIR
-method=XTB2
+method=GFN2-xTB
 max_mem=750
+stack_mem=4G
 charge=0
 mult=1
 usesolv=false
 solvmodel=ALPB
-solvent=Water
+solvent=
 
 #######################################
 # Files names
@@ -56,35 +57,28 @@ cp $LAUNCHDIR/$BASHFCT $WORKDIR
 cd $WORKDIR
 
 #######################################
-# Setup of the ORCA implicit solvation keyword
-usesolv_setup $usesolv $solvmodel $solvent
+# Setup of the xtb implicit solvation flag
+usesolv_xtb_setup $usesolv $solvmodel $solvent
 
-#Create the thermostatistics input file
-#
-# --bhess is the single-point Hessian: it applies a biasing potential, built
-# from the RMSD to the input structure, that creates an artificial minimum
-# there. That is what makes the run legitimate on a geometry which is not a
-# stationary point at this level, which is the usual case when the structure
-# comes from a higher level, or from a constrained or partial optimisation.
+# The correction is taken with the single-point Hessian, --bhess, which
+# optimises under a biasing potential built from the RMSD to the input and so
+# reaches a real minimum sitting on the geometry handed to it. That is what
+# makes it valid on a geometry which is not a stationary point at this level,
+# such as one optimised at a higher level or under constraints. Use --ohess
+# instead when the structure is to be relaxed freely first.
 # Without it the spurious imaginary modes ruin the entropy. See Bursch et al.
 # 2022, Angew. Chem. Int. Ed. 61, e202205735 section 3.2, and Spicher &
 # Grimme, JCTC 2021, 17.
 #
+# xtb is called directly. Routing it through ORCA does not work: ORCA calls xtb
+# with --grad under NUMFREQ and appends %xtb XTBINPUTSTRING after it, so
+# --bhess arrives as a second runtype and is dropped. Measured 2026-08-09 on a
+# 406-atom complex, that path returned a gradient in 11 seconds and built a
+# plain Hessian with five imaginary modes, against zero for --bhess. ORCA 6.1.1
+# documents no single-point Hessian interface.
+#
 # ibasis names the level the geometry came from and is only part of the path,
 # nothing is recomputed with it. Leave it empty for a flat xyz directory.
-cat << EOF > $XTB_NAME.inp
-! $method NUMFREQ $solv
-# Semiempirical method:   $method
-# Basis:                  $ibasis
-%maxcore $max_mem
-%pal nprocs $SLURM_NTASKS
-end
-%base "$XTB_NAME"
-%xtb
-      XTBINPUTSTRING  "--bhess"
-end
-*xyzfile $charge $mult $xyzfile
-EOF
 
 #######################################
 #               OUTPUT                #
@@ -92,7 +86,7 @@ EOF
 di=$(time_now)
 print_start $di
 
-#Start ORCA
+#Start ORCA, which is where otool_xtb lives
 load_orca $orca_version
 
 section_title "INPUT"
@@ -101,15 +95,19 @@ print_inp "Slurm Ntasks" $SLURM_NTASKS
 print_inp "ORCA version" $orca_version
 print_inp "XYZ file" $xyzfile
 print_inp "Geometry level" $ibasis
-print_inp "Semiempirical method" $method
+print_inp "Hessian method" $method
+print_inp "Hessian type" "single-point (--bhess)"
 print_inp "Charge" $charge
 print_inp "Multiplicity" $mult
 print_inp "Use solvation" $usesolv
-print_inp "Solvent" $solvent
+if $usesolv; then
+  print_inp "Solvation model" $solvmodel
+  print_inp "Solvent" $solvent
+fi
 printf "\n"
 
-run_orca $XTB_NAME "XTB CALCULATION" "Thermostatistical corrections"
-print_xtb_output $XTB_NAME
+run_xtb_sph $XTB_NAME "THERMOSTATISTICS" "Single-point Hessian"
+print_sph_output $XTB_NAME
 
 df=$(time_now)
 print_end $di $df

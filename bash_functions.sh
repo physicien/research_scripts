@@ -145,6 +145,19 @@ usesolv_setup() {
   fi
 }
 
+# Same switch for a direct xtb call, which takes the model as a flag and the
+# solvent as its argument rather than ORCA's Model(Solvent) keyword.
+usesolv_xtb_setup() {
+  local use_solv=$1
+  local model=$2
+  local solvent=$3
+  if $use_solv; then
+    xtbsolv="--${model,,} ${solvent,,}"
+  else
+    xtbsolv=""
+  fi
+}
+
 # Frequency grid for polarizabily array
 freq_grid() {
   local -i root=$1
@@ -341,6 +354,73 @@ run_orca() {
   printf "done (%7s sec)\n\n" "$(time_dif1 "$ti" "$tf")"
 }
 
+# xtb single-point Hessian, called directly rather than through ORCA
+#
+# The thermostatistical correction has to be taken on a geometry that is not a
+# stationary point at this level, because the QM/QM2 structures were relaxed at
+# DFT with the host frozen. --bhess is what makes that legitimate: it optimises
+# under a biasing potential built from the RMSD to the input, so it reaches a
+# real minimum of the biased surface sitting on the input geometry.
+#
+# It cannot be reached through ORCA. ORCA calls xtb with --grad under NUMFREQ
+# and appends %xtb XTBINPUTSTRING after it, so --bhess arrives as a second
+# runtype and is dropped. Measured 2026-08-09 on a 406-atom complex: the ORCA
+# invocation returned a gradient in 11 seconds and no Hessian, while --bhess
+# alone spent 59 minutes and produced one with zero imaginary modes against
+# ORCA's five. ORCA 6.1.1 documents no single-point Hessian interface.
+#
+# Reads $xyzfile, $charge, $mult, $stack_mem, $xtbsolv and $SLURM_NTASKS from
+# the submission script, in the same way the input heredocs there do.
+#
+# $stack_mem is the OpenMP stack, which is a separate quantity from ORCA's
+# $max_mem and has to be set large enough for the system at hand: with the
+# default stack this segfaults inside the SCC on a 406-atom complex.
+run_xtb_sph() {
+  local name="$1"
+  local title="$2"
+  local description="$3"
+
+  if [[ -z "$name" || -z "$title" || -z "$description" ]]; then
+    echo "Error: run_xtb_sph requires 3 arguments: name title description" >&2
+    return 1
+  fi
+  if [[ -z "$EBROOTORCA" ]]; then
+    echo "Error: EBROOTORCA is not set, has load_orca been called?" >&2
+    return 1
+  fi
+
+  local ti tf rc uhf
+  trap 'sig_handler_USR1' USR1
+  ti=$(time_now)
+  section_title "$title"
+  printf '%-50s... ' "$description"
+
+  # xtb counts unpaired electrons, not multiplicity.
+  uhf=$(( mult - 1 ))
+  ulimit -s unlimited
+  export OMP_STACKSIZE="$stack_mem"
+  export OMP_NUM_THREADS=$SLURM_NTASKS
+  export OMP_MAX_ACTIVE_LEVELS=1
+
+  $EBROOTORCA/otool_xtb "$xyzfile" --bhess --chrg "$charge" --uhf "$uhf" \
+    -P "$SLURM_NTASKS" --namespace "$name" $xtbsolv >& "$name".out
+  rc=$?
+  tf=$(time_now)
+
+  if (( rc != 0 )) || ! grep -q "TOTAL FREE ENERGY" "$name".out; then
+    printf "FAILED (%7s sec)\n\n" "$(time_dif1 "$ti" "$tf")"
+    line_separator
+    echo "ERROR: $name did not finish the Hessian (xtb exit status $rc)."
+    echo "Last lines of $name.out:"
+    tail -n 20 "$name".out
+    line_separator
+    salvage_workdir
+    exit 1
+  fi
+
+  printf "done (%7s sec)\n\n" "$(time_dif1 "$ti" "$tf")"
+}
+
 # ORCA orbital generation from OPT module
 molden_orca() {
   local name="$1"
@@ -497,6 +577,33 @@ print_scf_output() {
 print_xtb_output() {
   local xtb_name=$1
   grep 'G-E(el)' < "$xtb_name.out"
+  print_output_file "$xtb_name.out"
+}
+
+# Read the single-point Hessian summary from xtb's own output.
+#
+# The imaginary count is printed first because it is the gate, not a detail: it
+# is how you see that the biasing potential held. A structure with imaginary
+# modes has none of the free energy below it worth reading, and if the count
+# varies across an arm then the number of modes entering the entropy varies
+# with it and the free energies are not comparable.
+#
+# G(RRHO) contribution is the only transferable number here, to be added to the
+# DFT electronic energy of the same structure. xtb's own "total energy" and
+# "TOTAL FREE ENERGY" are deliberately not printed: the former appears twice in
+# the output, once for the input geometry and once at the biased minimum, and
+# ranking on either would be ranking on GFN2-xTB energies rather than on DFT.
+print_sph_output() {
+  local xtb_name=$1
+  printf '\n'
+  awk '/# imaginary freq\./ {a=$5} END{printf "%-28s: %s\n", \
+    "Imaginary frequencies", a}' "$xtb_name.out"
+  awk '/:: zero point energy/ {a=$5} END{printf "%-28s: %s Eh\n", \
+    "Zero point energy", a}' "$xtb_name.out"
+  awk '/:: G\(RRHO\) w\/o ZPVE/ {a=$5} END{printf "%-28s: %s Eh\n", \
+    "Thermal minus TS", a}' "$xtb_name.out"
+  awk '/:: G\(RRHO\) contrib\./ {a=$4} END{printf "%-28s: %s Eh\n", \
+    "G(RRHO) contribution", a}' "$xtb_name.out"
   print_output_file "$xtb_name.out"
 }
 

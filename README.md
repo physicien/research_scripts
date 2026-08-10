@@ -29,7 +29,7 @@ All scripts follow the same pattern: source `bash_functions.sh`, copy inputs to 
 | `reOPT_run_orca.sbatch` | Re-optimisation with larger basis set (reads previous MOs) |
 | `docker_run_orca.sbatch` | Dimer/docking calculation (GFN-xTB or DFT) |
 | `xtb_run_orca.sbatch` | Geometry optimisation at GFN-xTB, saving the result back to `xyz/` |
-| `thermo_run_orca.sbatch` | Thermostatistical corrections (ZPVE, mRRHO entropy) from a GFN-xTB single-point Hessian (`--bhess`), valid on non-stationary geometries such as those from a higher level or a constrained optimisation |
+| `thermo_run_orca.sbatch` | Thermostatistical corrections (ZPVE, mRRHO entropy) from a GFN2-xTB single-point Hessian (`--bhess`), valid on non-stationary geometries such as those from a higher level or a constrained optimisation. Calls `otool_xtb` directly, since `%xtb XTBINPUTSTRING` cannot select a runtype and ORCA exposes no single-point Hessian interface |
 | `qmmm_run_orca.sbatch` | Two-layer ONIOM QM/QM2 optimisation; `active_atoms` freezes the low layer |
 | `scf_run_orca.sbatch` | Closed-shell reference SCF, producing a converged `.gbw` guess |
 | `bs_run_orca.sbatch` | Broken-symmetry exchange coupling with Yamaguchi projection |
