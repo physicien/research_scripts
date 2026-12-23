@@ -1,21 +1,23 @@
 #!/usr/bin/python3
 
-import re
-import os
 import argparse
+import os
+import re
 import sys
+import time
+
+import matplotlib.pyplot as plt
+
 #import numba
 import numpy as np
 import pandas as pd
-from scipy.optimize import least_squares
+import seaborn as sns
 from pybaselines import Baseline
-from scipy.signal import find_peaks, peak_widths, argrelmin, argrelmax
 from scipy.ndimage import gaussian_filter1d
+from scipy.optimize import least_squares
+from scipy.signal import argrelmax, argrelmin, find_peaks, peak_widths
 from scipy.special import erf
 from statsmodels.stats.stattools import durbin_watson as dwtest
-import matplotlib.pyplot as plt
-import seaborn as sns
-import time
 
 #GLOBAL LIST
 header1 = ["time","potential"]
@@ -40,14 +42,14 @@ def pre_process_signal(s):
     return _signal
 
 ###############################################################################
-#Autocorrelation 
+#Autocorrelation
 def r2_fct(s):
     _r2 = ((2-dwtest(s))**2)/4
     return _r2
 
 #Basic BEADS for the autocorrelation plot
 def r2_beads(f_cut,s):
-    _asym =1.0 
+    _asym =1.0
     _fp = True
     _hw = None
 
@@ -68,13 +70,15 @@ def log_transform(s,epsilon):
 #Frequency cutoff for BEADS
 def fcutoff_beads(s):
     tic = time.perf_counter()
-    
+
     # log transform of the signal
     _z = log_transform(s,1)
 
     _freq_cutoff_range = np.geomspace(0.00001, 0.5, num=1000, endpoint=False)
-    
-    r2_func = lambda x: r2_beads(x,_z)
+
+    def r2_func(x):
+        return r2_beads(x,_z)
+
     vr2_func = np.vectorize(r2_func)
     r2_val = vr2_func(_freq_cutoff_range)   # y-data
 
@@ -112,7 +116,7 @@ def fcutoff_beads(s):
     fi_r2_val = r2_beads(_freq_cutoff,_z)
     print(f"{'r2 value:':<20}{fi_r2_val:0.4f}")
 
-    
+
     if args.show or args.print:
         xx = _freq_cutoff_range
         yy = r2_val
@@ -171,7 +175,7 @@ def beads(s):
     _fcut = fcutoff_beads(s)#0.005*2000/len(s)
     print(f"{'Cutoff frequency:':<20}{_fcut:E}")
 
-    _asym =1.0 
+    _asym =1.0
     print(f"{'Asymmetry:':<20}{_asym:0.1f}")
 
     _fp = True
@@ -315,7 +319,8 @@ fit_data = args.nofit
 do_bl = args.nobaseline
 
 #check if startx and endx are equal - exif if true.
-if args.startx is not None and args.endx is not None and args.startx == args.endx:
+if (args.startx is not None and args.endx is not None
+        and args.startx == args.endx):
     print("Warning. x0 and x1 are equal. Exit.")
     sys.exit(1)
 
@@ -352,7 +357,7 @@ ajusted_data = np.array([xdata,ydata]).T
 if args.export_bldata and do_bl:
     filename = os.path.splitext(os.path.basename(path))[0]
     line1 = "Baseline corrected chromatogram of:\n"
-    header = line1 + filename +"\n\n\n\n\n" 
+    header = line1 + filename +"\n\n\n\n\n"
     np.savetxt(filename+"_bl.txt", ajusted_data,
                delimiter = ' ',
                header=header
@@ -400,7 +405,7 @@ if fit_data:
     y_robust_sn = skew_norm(x_robust,p_lsq_sn)
     A_sn, x0_sn, sigma_sn, alpha_sn = p_lsq_sn
     sigma_sn = abs(sigma_sn)
-    
+
     print('The Amplitude of the skew-normal fit is', A_sn)
     print('The center of the skew-normal fit is', x0_sn)
     print('The sigma of the skew-normal fit is', sigma_sn)

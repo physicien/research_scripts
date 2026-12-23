@@ -4,6 +4,7 @@ Parser for the vibrational symmetries exported by ORCA.
 """
 
 import re
+
 import numpy as np
 
 

@@ -1,10 +1,7 @@
 #!/usr/bin/python3
-import sys
-import os
-import re
-import pandas as pd
 import argparse
-import numpy as np
+
+import pandas as pd
 from txt_reader import DataReader
 
 #global list
@@ -35,7 +32,7 @@ for index,path in enumerate(args.filename):
     expt_data2 = expt_data | expt.data
     expt_list.append(expt_data2)
     #Why is it in the loop???
-    data_list = sorted(expt_list, key=lambda d: d["name"]) 
+    data_list = sorted(expt_list, key=lambda d: d["name"])
 
 df = pd.DataFrame(data_list)
 print("\nDataReader output.")

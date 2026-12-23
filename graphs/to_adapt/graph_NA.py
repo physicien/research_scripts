@@ -1,8 +1,8 @@
 #!/usr/bin/python3
 
-import pandas as pd
-import numpy as np
 import matplotlib.pyplot as plt
+import numpy as np
+import pandas as pd
 import seaborn as sns
 
 # GLOBAL CONSTANTS
@@ -50,10 +50,10 @@ def ani_pol(df):
 def eff_pol(df):
     iso = df["iso"]
     ani = df["ani"]
-    return iso - ani/6 
+    return iso - ani/6
 
 def nb_atoms(df):
-    ie=df["ie"]/conv_eV 
+    ie=df["ie"]/conv_eV
     pol=df["iso"]#(df["axx"]+df["ayy"])/2
     return pol*ie**2
 

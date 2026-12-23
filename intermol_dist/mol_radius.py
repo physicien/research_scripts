@@ -1,9 +1,9 @@
 #!/usr/bin/python3
 
+import argparse
+
 import numpy as np
 import pandas as pd
-import argparse
-import math
 from scipy.spatial import distance
 
 #Constants
@@ -45,7 +45,7 @@ args = parser.parse_args()
 
 #Data processing
 path = args.filename
-df = pd.read_table(path,skiprows=2,sep="\s+",names=headers)
+df = pd.read_table(path,skiprows=2,sep=r"\s+",names=headers)
 
 ful_radius = shortest_dist(df)
 max_radius = longest_dist(df)

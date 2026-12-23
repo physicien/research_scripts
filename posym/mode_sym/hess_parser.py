@@ -1,6 +1,7 @@
 #!/usr/bin/python3
 
 import numpy as np
+
 #np.warnings.filterwarnings('ignore', category=np.VisibleDeprecationWarning)
 
 NDIM = 3

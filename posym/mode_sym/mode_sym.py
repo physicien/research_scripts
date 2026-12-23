@@ -1,7 +1,9 @@
 #!/usr/bin/python3
-from hess_parser import HessianData
-from posym import SymmetryNormalModes
 import argparse
+
+from hess_parser import HessianData
+
+from posym import SymmetryNormalModes
 
 #create parser
 parser = argparse.ArgumentParser(prog='mode_sym',\

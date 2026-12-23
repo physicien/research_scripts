@@ -4,6 +4,7 @@ import re
 import sys
 from pathlib import Path
 
+
 class DataReader(object):
     """
     Object which will contain the different values extracted from the .txt file.

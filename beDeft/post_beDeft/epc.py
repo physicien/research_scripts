@@ -10,6 +10,7 @@ import argparse
 import logging
 import re
 from pathlib import Path
+
 import cclib
 import numpy as np
 from mat_parser import ParsedMatrix
@@ -111,7 +112,7 @@ def g_nu_meV(matrix_path: Path, mode_idx: int, freq_cm1: float):
     # Making g_mn,\nu dimensionless
     #dimless_factor = np.sqrt(1 / (2 * omega_au**3 ))
     #g_dimless = dimless_factor * g_matrix
-    
+
     # Degeneracy (nb of matrix element of the pseudo-degenerate Block state)
     g2 = g_matrix.size
     if g2 == 0:

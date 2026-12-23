@@ -1,11 +1,10 @@
 #!/usr/bin/python3
-import sys
-import os
-import re
-import pandas as pd
 import argparse
+
 import numpy as np
-from log_reader import MoleculeData, AtomicData
+import pandas as pd
+from log_reader import AtomicData, MoleculeData
+
 #pd.set_option('display.max_rows', None)
 
 #global list
@@ -75,7 +74,7 @@ for index,path in enumerate(args.filename):
     }
     mol_list.append(mol_data)
     #Why is it in the loop???
-    data_list = sorted(mol_list, key=lambda d: (d["molecule"],float(d["freq"]))) 
+    data_list = sorted(mol_list, key=lambda d: (d["molecule"],float(d["freq"])))
 
     atom = AtomicData(filename_path)
     df_xyz = pd.DataFrame(atom.atoms, columns=header_xyz)
@@ -89,7 +88,7 @@ for index,path in enumerate(args.filename):
     idx_para = df_atoms[["x","y","z"]].abs().max().idxmax()
     df_atoms["para_pol"]=df_atoms.apply(para_pol, axis=1, idx=idx_para)
     df_atoms["perp_pol"]=df_atoms.apply(perp_pol, axis=1, idx=idx_para)
-    
+
     col_iso = ["element","x","y","z","iso_pol"]
     col_aniso = ["element","x","y","z","anisotropy"]
     col_para = ["element","x","y","z","para_pol"]

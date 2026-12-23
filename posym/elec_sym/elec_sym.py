@@ -1,10 +1,11 @@
 #!/usr/bin/python3
-import sys
-from pyqchem import Structure
-from pyqchem.parsers.parser_fchk import parser_fchk
-from posym import SymmetryGaussianLinear, SymmetryMolecule
-from posym.tools import get_basis_set, build_orbital
 import argparse
+import sys
+
+from posym.tools import build_orbital, get_basis_set
+from pyqchem.parsers.parser_fchk import parser_fchk
+
+from posym import SymmetryGaussianLinear, SymmetryMolecule
 
 #create parser
 parser = argparse.ArgumentParser(prog='elec_sym',\

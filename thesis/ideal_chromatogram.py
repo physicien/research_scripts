@@ -1,8 +1,8 @@
 #!/usr/bin/python3
 
-import numpy as np
-import os
+
 import matplotlib.pyplot as plt
+import numpy as np
 import seaborn as sns
 
 #GLOBAL CONSTANTS

@@ -1,13 +1,14 @@
 #!/usr/bin/python3
 
-import pandas as pd
-import numpy as np
 import math
-from scipy.interpolate import Akima1DInterpolator, PchipInterpolator
-from scipy.integrate import quad
-import matplotlib.pyplot as plt
-import seaborn as sns
 import re
+
+import matplotlib.pyplot as plt
+import numpy as np
+import pandas as pd
+import seaborn as sns
+from scipy.integrate import quad
+from scipy.interpolate import PchipInterpolator
 
 #GLOBAL CONSTANTS
 DATAPATH = "./data/dyn_pol_data.csv"
