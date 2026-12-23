@@ -78,7 +78,9 @@ Each subdirectory contains a `log_reader.py` (parses output files) and `data_par
 | Script | Purpose |
 |---|---|
 | `elec_sym.py` | Reads ORCA `.fchk` files, assigns symmetry labels to MOs using `posym` |
+| `full_elec_sym.sbatch` | SLURM array job, one task per molecule: symmetry labels of all the occupied MOs and the first 10 empty ones |
 | `mode_sym.py` | Reads ORCA `.hess` files, assigns symmetry labels to each normal mode using `posym` |
+| `array_mode_sym.sbatch` | SLURM array job, one task per molecule and basis set: symmetry labels of all the normal modes |
 
 ## `thesis/` — Thesis analysis and figures
 
