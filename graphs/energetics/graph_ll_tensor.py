@@ -1,12 +1,13 @@
 #!/usr/bin/python3
 
-import pandas as pd
-import numpy as np
 import math
-import matplotlib.pyplot as plt
+
 import matplotlib.patches as m_patches
-from matplotlib.ticker import FormatStrFormatter
+import matplotlib.pyplot as plt
+import numpy as np
+import pandas as pd
 import seaborn as sns
+from matplotlib.ticker import FormatStrFormatter
 from scipy.optimize import curve_fit
 
 #GLOBAL CONSTANTS
@@ -33,7 +34,7 @@ save_plot=False
 show_plot=True
 acs_format=True
 x_label=r'N'
-y_label="Polarizability tensor ($\AA^3$)"
+y_label=r"Polarizability tensor ($\AA^3$)"
 
 #functions
 def bohr_to_ang(pol):
@@ -70,7 +71,7 @@ def slopeCurve(x,inter,slope):
 
 def meanCurve(lls,n):
     return np.mean(lls[0:n],axis=0)
-    
+
 #Data processing
 frames = [df0,df1,df2,df3]
 

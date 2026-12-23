@@ -1,8 +1,8 @@
 #!/usr/bin/python3
 
-import numpy as np
-import os
+
 import matplotlib.pyplot as plt
+import numpy as np
 import seaborn as sns
 
 #GLOBAL CONSTANTS
@@ -28,7 +28,6 @@ acs_h=150
 figname="ideal_chromatogram"
 minor_ticks=False
 show_grid=False
-show_peak=False
 save_plot=True
 show_plot=True
 acs_format=True
@@ -90,14 +89,6 @@ main_ax.hlines(A2+2.0,0,x02,colors='k',lw=lw)
 
 main_ax.hlines(0.5,x01-2*sig1,x01+2*sig1,colors='k',lw=lw)
 main_ax.hlines(0.5,x02-2*sig2,x02+2*sig2,colors='k',lw=lw)
-
-#annotations
-if show_peak:
-    main_ax.annotate(f'{x0:.2f}',
-            xy=(x0,(H+A)*1.05),
-            xycoords='data',fontsize=FS,
-            xytext=(0,4),textcoords='offset points',
-            ha='center')
 
 #legend
 #main_ax.legend(loc='lower right')

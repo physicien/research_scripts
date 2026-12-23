@@ -1,7 +1,7 @@
 # -*- coding: utf-8 -*-
 #Import modules
-import numpy as np
 import matplotlib.pyplot as plt
+import numpy as np
 
 width = 3.5
 height = 4.8

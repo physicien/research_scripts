@@ -6,9 +6,10 @@ specified normal mode. These files are required to perform the numerical
 evaluation of derivatives using a central-difference scheme.
 """
 
-import numpy as np
 import argparse
+
 import cclib
+import numpy as np
 import periodictable
 
 # Create parser
@@ -71,7 +72,7 @@ def get_displacement(delta, mode, freq_cm1, n_quanta=0):
     c = 2.99792458e10
     # Mass of 1 AMU in kg
     amu_kg = 1.66053906892e-27
-    
+
     # Characteristic oscillator length (in Angstroms)
     # b = sqrt(hbar / (2 * pi * nu * c))
     # b[ang] = C / sqrt(nu[cm-1])
@@ -138,7 +139,7 @@ file = cclib.parser.ccopen(filename)
 moldata = file.parse()
 
 labels = moldata.atomnos
-elements = np.array([periodictable.elements[l] for l in labels])
+elements = np.array([periodictable.elements[z] for z in labels])
 coords = np.asarray(moldata.atomcoords[-1]).reshape(-1,3)
 
 modes = moldata.vibdisps

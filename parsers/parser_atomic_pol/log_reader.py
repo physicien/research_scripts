@@ -3,6 +3,7 @@
 import re
 from pathlib import Path
 
+
 class MoleculeData(object):
     """
     Object which will contain the different values extracted from the
@@ -153,7 +154,7 @@ class AtomicData(object):
     def read_dipole(self):
         dipole_list = list()
         pattern = r"^\s+?\d+-[A-Z][a-z]?\s+:\s+(-?\d+.\d+)"\
-                "\s+(-?\d+.\d+)\s+(-?\d+.\d+)\s+\("
+                r"\s+(-?\d+.\d+)\s+(-?\d+.\d+)\s+\("
         parsed = self.data_out
         parse = False
         for line in parsed:
@@ -175,7 +176,7 @@ class AtomicData(object):
     def read_polarizabilities(self):
         pol_list = list()
         pattern = r"^\s+?\d+-[A-Z][a-z]?\s+:\s+(-?\d+.\d+)\s+(-?\d+.\d+)"\
-                "\s+(-?\d+.\d+)\s+(-?\d+.\d+)\s+(-?\d+.\d+)\s+(-?\d+.\d+)"
+                r"\s+(-?\d+.\d+)\s+(-?\d+.\d+)\s+(-?\d+.\d+)\s+(-?\d+.\d+)"
         parsed = self.data_out
         parse = False
         for line in parsed:

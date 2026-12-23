@@ -6,7 +6,7 @@
 #SBATCH --mail-type=END,FAIL          # Mail events (NONE,BEGIN,END,FAIL,ALL)
 #SBATCH --mail-user=your_email@mail.com
 #SBATCH --ntasks=1                    # cpus, if across several nodes
-#SBATCH --mem-per-cpu=32G             # memory, if across several nodes
+#SBATCH --mem-per-cpu=4G              # memory, if across several nodes
 ##SBATCH --nodes=1                     # nb of whole nodes
 ##SBATCH --ntasks-per-node=64          # cpus, if whole node
 ##SBATCH --mem=0                       # memory, mem=0 for all memory of the node

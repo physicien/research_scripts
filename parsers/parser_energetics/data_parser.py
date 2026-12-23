@@ -1,10 +1,7 @@
 #!/usr/bin/python3
-import sys
-import os
-import re
-import pandas as pd
 import argparse
-import numpy as np
+
+import pandas as pd
 from log_reader import MoleculeData
 
 #global list
@@ -45,7 +42,7 @@ for index,path in enumerate(args.filename):
     }
     mol_list.append(mol_data)
     #Why is it in the loop???
-    data_list = sorted(mol_list, key=lambda d: float(d["natoms"])) 
+    data_list = sorted(mol_list, key=lambda d: float(d["natoms"]))
 
 df = pd.DataFrame(data_list)
 df.to_csv("molecules_data.csv", index=False, header=header)

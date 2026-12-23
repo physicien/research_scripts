@@ -28,6 +28,12 @@ All scripts follow the same pattern: source `bash_functions.sh`, copy inputs to 
 | `preOPT_run_orca.sbatch` | Pre-optimisation at lower basis set |
 | `reOPT_run_orca.sbatch` | Re-optimisation with larger basis set (reads previous MOs) |
 | `docker_run_orca.sbatch` | Dimer/docking calculation (GFN-xTB or DFT) |
+| `xtb_run_orca.sbatch` | Geometry optimisation at GFN-xTB, saving the result back to `xyz/` |
+| `thermo_run_orca.sbatch` | Thermostatistical corrections (ZPVE, mRRHO entropy) from a GFN2-xTB single-point Hessian (`--bhess`), valid on non-stationary geometries such as those from a higher level or a constrained optimisation. Calls `otool_xtb` directly, since `%xtb XTBINPUTSTRING` cannot select a runtype and ORCA exposes no single-point Hessian interface |
+| `qmmm_run_orca.sbatch` | Two-layer ONIOM QM/QM2 optimisation; `active_atoms` freezes the low layer |
+| `scf_run_orca.sbatch` | Closed-shell reference SCF, producing a converged `.gbw` guess |
+| `bs_run_orca.sbatch` | Broken-symmetry exchange coupling with Yamaguchi projection |
+| `gsf_run_orca.sbatch` | Ground state plus frequencies at a fixed geometry (reads MOs) |
 
 ## `beDeft/` — Electron–phonon coupling
 
@@ -35,6 +41,9 @@ All scripts follow the same pattern: source `bash_functions.sh`, copy inputs to 
 |---|---|
 | `epc_array_beDeft.sbatch` | SLURM array job: for each normal mode index, generates displaced geometries, runs DFT, and computes coupling matrix elements `g_mn` via central-difference numerical differentiation |
 | `disp_single_mode.py` | Pre-processing: parses ORCA frequency output, computes Cartesian displacements along a specified normal mode, writes beDeft-format `.inp` files for equilibrium and displaced geometries |
+| `post_beDeft/epc.py` | Post-processing: total electron-phonon coupling (meV) and its matrix, summed over the modes with a `g_mn` file |
+| `post_beDeft/mat_parser.py` | Parser for the matrices written by beDeft |
+| `post_beDeft/sym_parser.py` | Parser for the vibrational symmetry labels of an ORCA frequency output |
 
 ## `parsers/` — Data extraction from ORCA output
 
@@ -72,7 +81,9 @@ Each subdirectory contains a `log_reader.py` (parses output files) and `data_par
 | Script | Purpose |
 |---|---|
 | `elec_sym.py` | Reads ORCA `.fchk` files, assigns symmetry labels to MOs using `posym` |
+| `full_elec_sym.sbatch` | SLURM array job, one task per molecule: symmetry labels of all the occupied MOs and the first 10 empty ones |
 | `mode_sym.py` | Reads ORCA `.hess` files, assigns symmetry labels to each normal mode using `posym` |
+| `array_mode_sym.sbatch` | SLURM array job, one task per molecule and basis set: symmetry labels of all the normal modes |
 
 ## `thesis/` — Thesis analysis and figures
 
@@ -114,4 +125,5 @@ Each subdirectory contains a `log_reader.py` (parses output files) and `data_par
 
 | Script | Purpose |
 |---|---|
+| `count_files.sh` | Counts how many times each unique filename occurs in a list of paths |
 | `count_sym.sh` | Counts D-symmetry point groups (D2, D2h, … D6d) in a database file |

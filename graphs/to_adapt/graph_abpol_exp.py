@@ -1,9 +1,10 @@
 #!/usr/bin/python3
 
-import pandas as pd
-import numpy as np
 import math
+
 import matplotlib.pyplot as plt
+import numpy as np
+import pandas as pd
 import seaborn as sns
 
 # GLOBAL CONSTANTS
@@ -90,7 +91,7 @@ df0["rmin"] = df0.apply(rmin, axis=1)
 iso = df0.apply(iso_pol, axis=1)
 ani = df0.apply(ani_pol, axis=1)
 df0["eff"] = bohr_to_ang(iso - ani/6)
-df0["y"] = df0.apply(y_th, axis=1) 
+df0["y"] = df0.apply(y_th, axis=1)
 df0_1 = df0[df0["ab"] > vcut]
 df0_2 = df0[df0["ab"] <= vcut]
 
@@ -153,7 +154,7 @@ if show_annot:
                 xy=(xi,yi), xycoords='data',
                 xytext=(4,y), textcoords='offset points',ha='right')
 
-ax.text(x_eq, y_eq, f'$y = $'+f'{slope:.2e}'+f'$x {logF:+.2f}$',
+ax.text(x_eq, y_eq, '$y = $'+f'{slope:.2e}'+f'$x {logF:+.2f}$',
         horizontalalignment='left',
         verticalalignment='top',
         fontsize=s2,

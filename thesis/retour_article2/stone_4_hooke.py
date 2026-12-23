@@ -1,8 +1,9 @@
 #!/usr/bin/python3
 
-import pandas as pd
-import numpy as np
 import math
+
+import numpy as np
+import pandas as pd
 from scipy.optimize import curve_fit
 from uncertainties import ufloat
 from uncertainties import unumpy as unp
@@ -53,7 +54,7 @@ def ani_pol(df):
 
 def time_log(df):
     tR=ufloat(df["tR"],df["dtR"])
-    return log((tR-t0)/t0) 
+    return log((tR-t0)/t0)
 
 def logs(df):
     result = R*T*(logF-time_log(df))
@@ -72,7 +73,7 @@ def solvFunc(df,pol,A,r):
 #    ie=df["ie"]
 #    a=3/2*ie_pyr*ie/(ie_pyr+ie)
 #    return 1/A/pol/a*(r-r0)     # Same result but bad shape
-    return A*(r-r0)**2 
+    return A*(r-r0)**2
 
 def dispFunc(df,r,pol,alpha):
     ie=df["ie"]
@@ -101,11 +102,11 @@ def chi_sq_red(ydata,y,dy):
     dof = len(y) - 4
     return chi2/dof
 
-def pred_tR_eff(df,alpha,D,rho,A): 
+def pred_tR_eff(df,alpha,D,rho,A):
     result = t0*unp.exp(-delG0_eff(df,alpha,D,rho,A)/R/T+logF)+t0
     return result.n
 
-def pred_tR_tot(df,alpha,D,rho,A): 
+def pred_tR_tot(df,alpha,D,rho,A):
     result = t0*unp.exp(-delG0_tot(df,alpha,D,rho,A)/R/T+logF)+t0
     return result.n
 
@@ -119,7 +120,7 @@ apyr = bohr_to_ang(apyrb)
 iso = df.apply(iso_pol, axis=1)
 ani = df.apply(ani_pol, axis=1)
 eff = iso - ani/6
-c_factor = iso*ipyr - (iso*apyr + ani*ipyr - ani*apyr)/6 
+c_factor = iso*ipyr - (iso*apyr + ani*ipyr - ani*apyr)/6
 
 df["iso"] = iso
 df["eff"] = eff
@@ -149,9 +150,11 @@ d_D_tot = np.sqrt(cov1[1][1])
 d_rho_tot = np.sqrt(cov1[2][2])
 d_A_tot = np.sqrt(cov1[3][3])
 
-chi2_eff = chi_sq_red(delG0_eff(df,alpha_eff,D_eff,rho_eff,A_eff),df["y"],df["dy"])
+chi2_eff = chi_sq_red(delG0_eff(df,alpha_eff,D_eff,rho_eff,A_eff),
+                      df["y"],df["dy"])
 print(chi2_eff)
-chi2_tot = chi_sq_red(delG0_tot(df,alpha_tot,D_tot,rho_tot,A_tot),df["y"],df["dy"])
+chi2_tot = chi_sq_red(delG0_tot(df,alpha_tot,D_tot,rho_tot,A_tot),
+                      df["y"],df["dy"])
 print(chi2_tot)
 
 print(["alpha","D","rho","A"])

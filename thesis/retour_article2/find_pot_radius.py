@@ -1,10 +1,10 @@
 #!/usr/bin/python3
 
-import pandas as pd
-import numpy as np
 import math
+
+import numpy as np
+import pandas as pd
 from uncertainties import ufloat
-from uncertainties import unumpy as unp
 from uncertainties.umath import log
 
 #GLOBAL CONSTANTS
@@ -45,7 +45,7 @@ def ani_pol(df):
 
 def tlog(df):
     tR=ufloat(df["tR"],df["dtR"])
-    return log((tR-t0)/t0) 
+    return log((tR-t0)/t0)
 
 def U_iso(df):
     ie=df["ie"]
@@ -87,7 +87,7 @@ apyr = bohr_to_ang(apyrb)
 iso = df.apply(iso_pol, axis=1)
 ani = df.apply(ani_pol, axis=1)
 eff = iso - ani/6
-c_factor = iso*ipyr - (iso*apyr + ani*ipyr - ani*apyr)/6 
+c_factor = iso*ipyr - (iso*apyr + ani*ipyr - ani*apyr)/6
 
 df["iso"] = iso
 df["eff"] = eff

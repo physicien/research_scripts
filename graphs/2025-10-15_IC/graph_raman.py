@@ -1,10 +1,10 @@
 #!/usr/bin/python3
 
-import pandas as pd
-import numpy as np
-import os
 import argparse
+import os
+
 import matplotlib.pyplot as plt
+import pandas as pd
 import seaborn as sns
 
 #GLOBAL CONSTANTS

@@ -3,6 +3,7 @@
 import re
 from pathlib import Path
 
+
 class MoleculeData(object):
     """
     Object which will contain the different values extracted from the

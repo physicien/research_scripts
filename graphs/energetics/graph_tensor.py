@@ -1,9 +1,8 @@
 #!/usr/bin/python3
 
-import pandas as pd
-import numpy as np
-import matplotlib.pyplot as plt
 import matplotlib.patches as m_patches
+import matplotlib.pyplot as plt
+import pandas as pd
 import seaborn as sns
 
 #GLOBAL CONSTANTS
@@ -31,7 +30,7 @@ save_plot=False
 show_plot=True
 acs_format=True
 x_label=r'N'
-y_label="Polarizability tensor ($\AA^3$)"
+y_label=r"Polarizability tensor ($\AA^3$)"
 
 #functions
 def bohr_to_ang(pol):

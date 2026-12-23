@@ -1,9 +1,10 @@
 #!/usr/bin/python3
 
-import pandas as pd
-import numpy as np
 import math
+
 import matplotlib.pyplot as plt
+import numpy as np
+import pandas as pd
 import seaborn as sns
 from scipy.optimize import curve_fit
 
@@ -57,7 +58,7 @@ def ani_pol(df):
 
 def log(df):
     tR=df["tR"]
-    return math.log((tR-t0)/t0) 
+    return math.log((tR-t0)/t0)
 
 def dlog(df):
     tR=df["tR"]
@@ -98,10 +99,10 @@ plt.rc('figure', titlesize=s3)  # Set the font size of the figure title
 #Data processing
 iso = df.apply(iso_pol, axis=1)
 ani = df.apply(ani_pol, axis=1)
-log_data = df.apply(log, axis=1) 
+log_data = df.apply(log, axis=1)
 dlog_data = df.apply(dlog, axis=1)
 eff = iso - ani/6
-c_factor = iso*ipyr - (iso*apyr + ani*ipyr - ani*apyr)/6 
+c_factor = iso*ipyr - (iso*apyr + ani*ipyr - ani*apyr)/6
 n_list = df["natoms"]
 
 x_data = bohr_to_ang(iso) #CHANGE HERE

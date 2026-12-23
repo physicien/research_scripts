@@ -128,6 +128,36 @@ EOM
   fi
 }
 
+# Setup of the ORCA implicit solvation keyword
+#
+# Same shape as usesym_simple_setup: one switch, and $solv is empty when it is
+# off so the simple keyword line can carry it unconditionally. The model is a
+# parameter because it is method-dependent, CPCM or SMD for DFT and ALPB or
+# GBSA for the xTB Hamiltonians.
+usesolv_setup() {
+  local use_solv=$1
+  local model=$2
+  local solvent=$3
+  if $use_solv; then
+    solv="$model($solvent)"
+  else
+    solv=""
+  fi
+}
+
+# Same switch for a direct xtb call, which takes the model as a flag and the
+# solvent as its argument rather than ORCA's Model(Solvent) keyword.
+usesolv_xtb_setup() {
+  local use_solv=$1
+  local model=$2
+  local solvent=$3
+  if $use_solv; then
+    xtbsolv="--${model,,} ${solvent,,}"
+  else
+    xtbsolv=""
+  fi
+}
+
 # Frequency grid for polarizabily array
 freq_grid() {
   local -i root=$1
@@ -213,14 +243,28 @@ run_beDeft() {
     return 1
   fi
 
-  local ti tf
+  local ti tf rc
   trap 'sig_handler_USR1' USR1
   ti=$(time_now)
   section_title "$title"
   printf '%-50s... ' "$description"
   mpirun -n "$SLURM_NTASKS" "$ROOTBEDEFT/beDeft" "$file" > log_beDeft
-  wait
+  rc=$?
   tf=$(time_now)
+
+  # The status has to be read straight after mpirun. A bare "wait" used to
+  # follow this line and always returns 0, which discarded it.
+  if (( rc != 0 )); then
+    printf "FAILED (%7s sec)\n\n" "$(time_dif1 "$ti" "$tf")"
+    line_separator
+    echo "ERROR: beDeft on $file exited with status $rc."
+    echo "Last lines of log_beDeft:"
+    tail -n 20 log_beDeft
+    line_separator
+    salvage_workdir
+    exit 1
+  fi
+
   printf "done (%7s sec)\n\n" "$(time_dif1 "$ti" "$tf")"
 }
 
@@ -240,6 +284,38 @@ load_orca() {
   export RSH_COMMAND="/usr/bin/ssh -x"
 }
 
+# Return the working directory to the launch directory before an early exit.
+#
+# Jobs compute in $WORKDIR under $SLURM_TMPDIR, which Slurm purges when the job
+# ends, and every script moves it back on its last line. Exiting before that
+# line would destroy exactly the output needed to diagnose the failure, so the
+# failure path calls this first. Idempotent, so the trailing mv in each script
+# still works untouched on the success path.
+salvage_workdir() {
+  [[ -n "$WORKDIR" && -d "$WORKDIR" ]] || return 0
+  local joblog="$LAUNCHDIR/${BASENAME}_${SLURM_JOB_ID}.log"
+  [[ -f "$joblog" ]] && mv "$joblog" "$WORKDIR"
+  mv "$WORKDIR" "$LAUNCHDIR"
+}
+
+# Report a failed ORCA step, rescue its output, and stop the whole job.
+#
+# Without this a script running several calculations in serial carries on to
+# the next one with a missing or truncated intermediate and still exits 0, so
+# the failure is invisible to Slurm and the wall time is spent on work that is
+# already dead.
+orca_failed() {
+  local name="$1"
+  local rc="$2"
+  line_separator
+  echo "ERROR: $name did not terminate normally (orca exit status $rc)."
+  echo "Last lines of $name.out:"
+  tail -n 20 "$name".out
+  line_separator
+  salvage_workdir
+  exit 1
+}
+
 # ORCA running function + timing + output formating
 run_orca() {
   local name="$1"
@@ -251,18 +327,126 @@ run_orca() {
     return 1
   fi
   if [[ -z "$EBROOTORCA" ]]; then
-    echo "Error: EBROOTORCA is not set — has load_orca been called?" >&2
+    echo "Error: EBROOTORCA is not set, has load_orca been called?" >&2
     return 1
   fi
 
-  local ti tf
+  local ti tf pid rc
   trap 'sig_handler_USR1' USR1
   ti=$(time_now)
   section_title "$title"
   printf '%-50s... ' "$description"
   $EBROOTORCA/orca "$name".inp >& "$name".out &
-  wait
+  pid=$!
+  wait "$pid"
+  rc=$?
   tf=$(time_now)
+
+  # Wait on the pid, never bare: "wait" with no argument returns 0 by
+  # definition and threw the status away. The banner is checked as well,
+  # because ORCA exits 0 on some failures and the status alone therefore
+  # misses them.
+  if (( rc != 0 )) || ! grep -q "ORCA TERMINATED NORMALLY" "$name".out; then
+    printf "FAILED (%7s sec)\n\n" "$(time_dif1 "$ti" "$tf")"
+    orca_failed "$name" "$rc"
+  fi
+
+  printf "done (%7s sec)\n\n" "$(time_dif1 "$ti" "$tf")"
+}
+
+# xtb single-point Hessian, called directly rather than through ORCA
+#
+# The thermostatistical correction has to be taken on a geometry that is not a
+# stationary point at this level, because the QM/QM2 structures were relaxed at
+# DFT with the host frozen. --bhess is what makes that legitimate: it optimises
+# under a biasing potential built from the RMSD to the input, so it reaches a
+# real minimum of the biased surface sitting on the input geometry.
+#
+# It cannot be reached through ORCA. ORCA calls xtb with --grad under NUMFREQ
+# and appends %xtb XTBINPUTSTRING after it, so --bhess arrives as a second
+# runtype and is dropped. Measured 2026-08-09 on a 406-atom complex: the ORCA
+# invocation returned a gradient in 11 seconds and no Hessian, while --bhess
+# alone spent 59 minutes and produced one with zero imaginary modes against
+# ORCA's five. ORCA 6.1.1 documents no single-point Hessian interface.
+#
+# Reads $xyzfile, $charge, $mult, $hess_level, $stack_mem, $xtbsolv and
+# $SLURM_NTASKS from the submission script, in the same way the input heredocs
+# there do.
+#
+# $hess_level is the ancopt level --bhess optimises at, from crude through
+# normal to extreme. Raise it when a structure comes back with a small
+# imaginary mode: a minimum of one level can be a shallow saddle at the next,
+# and that costs a vibrational degree of freedom out of the entropy sum.
+#
+# $stack_mem is the OpenMP stack, which is a separate quantity from ORCA's
+# $max_mem and has to be set large enough for the system at hand: with the
+# default stack this segfaults inside the SCC on a 406-atom complex.
+run_xtb_sph() {
+  local name="$1"
+  local title="$2"
+  local description="$3"
+
+  if [[ -z "$name" || -z "$title" || -z "$description" ]]; then
+    echo "Error: run_xtb_sph requires 3 arguments: name title description" >&2
+    return 1
+  fi
+  if [[ -z "$EBROOTORCA" ]]; then
+    echo "Error: EBROOTORCA is not set, has load_orca been called?" >&2
+    return 1
+  fi
+
+  local ti tf rc uhf
+  trap 'sig_handler_USR1' USR1
+  ti=$(time_now)
+  section_title "$title"
+  printf '%-50s... ' "$description"
+
+  # xtb counts unpaired electrons, not multiplicity.
+  uhf=$(( mult - 1 ))
+
+  # Modes below xtb's imaginary threshold are dropped from the thermochemistry
+  # rather than inverted, which costs a vibrational degree of freedom and makes
+  # that structure's entropy incomparable with the rest of its arm. Bursch et
+  # al. 2022 sec. 3.2 recommends inverting small imaginary modes instead,
+  # warning that omitting them "can inconsistently change the number of degrees
+  # of freedom". Lowering $imag_thr past such a mode is how that is done here.
+  # It is a per-structure decision, so it is left empty by default.
+  # Both knobs are optional, so neither may reach xtb as an empty argument:
+  # `--bhess ""` is not the same as `--bhess`.
+  local runtype="--bhess"
+  [[ -n "$hess_level" ]] && runtype="--bhess $hess_level"
+
+  local xtbinput=""
+  if [[ -n "$imag_thr" ]]; then
+    cat << EOF > "$name".xtbinp
+\$thermo
+    imagthr=$imag_thr
+\$end
+EOF
+    xtbinput="--input $name.xtbinp"
+  fi
+  ulimit -s unlimited
+  export OMP_STACKSIZE="$stack_mem"
+  export OMP_NUM_THREADS=$SLURM_NTASKS
+  export OMP_MAX_ACTIVE_LEVELS=1
+
+  $EBROOTORCA/otool_xtb "$xyzfile" $runtype --chrg "$charge" \
+    --uhf "$uhf" -P "$SLURM_NTASKS" --namespace "$name" $xtbsolv $xtbinput \
+    >& "$name".out
+  rc=$?
+  tf=$(time_now)
+
+  if (( rc != 0 )) || ! grep -q "TOTAL FREE ENERGY" "$name".out; then
+    printf "FAILED (%7s sec)\n\n" "$(time_dif1 "$ti" "$tf")"
+    line_separator
+    echo "ERROR: $name did not finish the Hessian (xtb exit status $rc)."
+    echo "Last lines of $name.out:"
+    tail -n 20 "$name".out
+    line_separator
+    salvage_workdir
+    exit 1
+  fi
+
   printf "done (%7s sec)\n\n" "$(time_dif1 "$ti" "$tf")"
 }
 
@@ -274,7 +458,7 @@ molden_orca() {
     return 1
   fi
   if [[ -z "$EBROOTORCA" ]]; then
-    echo "Error: EBROOTORCA is not set — has load_orca been called?" >&2
+    echo "Error: EBROOTORCA is not set, has load_orca been called?" >&2
     return 1
   fi
   "$EBROOTORCA/orca_2mkl" "$name" -molden
@@ -422,6 +606,33 @@ print_scf_output() {
 print_xtb_output() {
   local xtb_name=$1
   grep 'G-E(el)' < "$xtb_name.out"
+  print_output_file "$xtb_name.out"
+}
+
+# Read the single-point Hessian summary from xtb's own output.
+#
+# The imaginary count is printed first because it is the gate, not a detail: it
+# is how you see that the biasing potential held. A structure with imaginary
+# modes has none of the free energy below it worth reading, and if the count
+# varies across an arm then the number of modes entering the entropy varies
+# with it and the free energies are not comparable.
+#
+# G(RRHO) contribution is the only transferable number here, to be added to the
+# DFT electronic energy of the same structure. xtb's own "total energy" and
+# "TOTAL FREE ENERGY" are deliberately not printed: the former appears twice in
+# the output, once for the input geometry and once at the biased minimum, and
+# ranking on either would be ranking on GFN2-xTB energies rather than on DFT.
+print_sph_output() {
+  local xtb_name=$1
+  printf '\n'
+  awk '/# imaginary freq\./ {a=$5} END{printf "%-28s: %s\n", \
+    "Imaginary frequencies", a}' "$xtb_name.out"
+  awk '/:: zero point energy/ {a=$5} END{printf "%-28s: %s Eh\n", \
+    "Zero point energy", a}' "$xtb_name.out"
+  awk '/:: G\(RRHO\) w\/o ZPVE/ {a=$5} END{printf "%-28s: %s Eh\n", \
+    "Thermal minus TS", a}' "$xtb_name.out"
+  awk '/:: G\(RRHO\) contrib\./ {a=$4} END{printf "%-28s: %s Eh\n", \
+    "G(RRHO) contribution", a}' "$xtb_name.out"
   print_output_file "$xtb_name.out"
 }
 

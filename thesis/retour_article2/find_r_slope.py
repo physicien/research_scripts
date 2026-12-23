@@ -1,11 +1,11 @@
 #!/usr/bin/python3
 
-import pandas as pd
-import numpy as np
 import math
+
+import numpy as np
+import pandas as pd
 from scipy.optimize import curve_fit
 from uncertainties import ufloat
-from uncertainties import unumpy as unp
 
 #GLOBAL CONSTANTS
 DATAPATH0 = "./data/lab_radius.csv"
@@ -95,14 +95,14 @@ iso0 = df0.apply(iso_pol, axis=1)
 iso1 = df1.apply(iso_pol, axis=1)
 ani0 = df0.apply(ani_pol, axis=1)
 ani1 = df1.apply(ani_pol, axis=1)
-log_data0 = df0.apply(log, axis=1) 
-log_data1 = df1.apply(log, axis=1) 
+log_data0 = df0.apply(log, axis=1)
+log_data1 = df1.apply(log, axis=1)
 dlog_data0 = df0.apply(dlog, axis=1)
 dlog_data1 = df1.apply(dlog, axis=1)
 eff0 = iso0 - ani0/6
 eff1 = iso1 - ani1/6
-c_factor0 = iso0*ipyr - (iso0*apyr + ani0*ipyr - ani0*apyr)/6 
-c_factor1 = iso1*ipyr - (iso1*apyr + ani1*ipyr - ani1*apyr)/6 
+c_factor0 = iso0*ipyr - (iso0*apyr + ani0*ipyr - ani0*apyr)/6
+c_factor1 = iso1*ipyr - (iso1*apyr + ani1*ipyr - ani1*apyr)/6
 
 df0["iso"] = iso0
 df1["iso"] = iso1

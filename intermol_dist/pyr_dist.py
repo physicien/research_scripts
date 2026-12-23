@@ -1,11 +1,12 @@
 #!/usr/bin/python3
 
-import numpy as np
-import pandas as pd
 import argparse
 import math
 from itertools import groupby
 from operator import itemgetter
+
+import numpy as np
+import pandas as pd
 from scipy.spatial import distance
 
 #Constants
@@ -41,7 +42,7 @@ args = parser.parse_args()
 
 #Data processing
 path = args.filename
-df = pd.read_table(path,skiprows=2,sep="\s+",names=headers)
+df = pd.read_table(path,skiprows=2,sep=r"\s+",names=headers)
 row_C = df[df["atom"]=="C"].index.to_numpy()
 mol_rows=[list(map(itemgetter(1),g)) for k, g in groupby(enumerate(row_C), \
         lambda i_x: i_x[0] - i_x[1])]

@@ -1,11 +1,11 @@
 #!/usr/bin/python3
-from ase.io import read, write
-from ase.optimize import FIRE
+import os
+
 #from ase.md.velocitydistribution import MaxwellBoltzmannDistribution
 #from ase.md.verlet import VelocityVerlet
-from ase import units
 from ase.calculators.kim import KIM
-import os
+from ase.io import read
+from ase.optimize import FIRE
 
 #Working directory
 save_dir = "opt_positions"
