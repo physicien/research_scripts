@@ -2,9 +2,13 @@
 """
 Calculation of electron-phonon coupling (EPC) parameters.
 Uses beDeft and ORCA output files.
+
+Usage: python epc.py c70-D5h
 """
 
+import argparse
 import logging
+import re
 from pathlib import Path
 import cclib
 import numpy as np
@@ -14,10 +18,33 @@ from sym_parser import ParsedSym
 # Logger configuration
 logging.basicConfig(level=logging.INFO, format="%(levelname)s: %(message)s")
 
+# Create parser
+parser = argparse.ArgumentParser(description="Total EPC of a molecule")
+parser.add_argument("molecule",
+                    type=str,
+                    help="name of the molecule, e.g. c70-D5h"
+                    )
+
 # GLOBAL CONSTANTES
-MOLECULE = "c60-Ih"
-#MOLECULE = "c90-D5h"
-#MOLECULE = "c100-D5d"
+MOLECULE = parser.parse_args().molecule
+
+# Irreps of the modes that can couple the conduction orbitals of each molecule:
+# those contained in the product of the irreps of two of these orbitals. Within
+# one degenerate set, only the symmetric part of the product counts, as g_mn is
+# symmetric. Only valid for the orbitals listed here, so any change of ncond
+# requires a new list.
+ALLOWED_IRREPS = {
+    # T1u
+    "c60-Ih": {"Ag", "Hg"},
+    # E1'', A1'', A1'
+    "c70-D5h": {"A1'", "A1''", "E1'", "E1''", "E2'"},
+    # A1g
+    "c80-D5d": {"A1g"},
+    # A2'', E1'
+    "c90-D5h": {"A1'", "E1''", "E2'"},
+    # A1u, E1g, A1g, E1u
+    "c100-D5d": {"A1g", "A1u", "A2u", "E1g", "E1u", "E2g", "E2u"},
+}
 
 # File paths management
 BASE_DIR = Path(__file__).parent if "__file__" in locals() else Path(".")
@@ -102,9 +129,49 @@ def g_nu_meV(matrix_path: Path, mode_idx: int, freq_cm1: float):
     return g_meV, mat_g_meV
 
 
+def irrep(label: str) -> str:
+    """
+    Irrep of an ORCA symmetry label, without the component index and with the
+    double prime written as two single ones: E1"(0) becomes E1''.
+    """
+    return re.sub(r"\(\d+\)$", "", label).replace('"', "''")
+
+
+def print_missing(missing: dict, molecule: str):
+    """
+    Report the modes left out of the total EPC.
+
+    Parameters
+    ----------
+    missing : dict
+        Irrep of each mode without a valid matrix, keyed by mode index. None
+        if the irrep is unknown.
+    molecule : str
+        Name of the molecule, used to find which irreps can couple.
+    """
+    if not missing:
+        print("No missing mode.")
+        return
+
+    allowed = ALLOWED_IRREPS.get(molecule)
+    if allowed is None:
+        print(f"WARNING: {molecule} is not in ALLOWED_IRREPS, so the modes that"
+              " are zero by symmetry are unknown.")
+        needed = list(missing)
+    else:
+        needed = [i for i, s in missing.items() if s is None or s in allowed]
+        print(f"Missing modes, zero by symmetry: {len(missing) - len(needed)}")
+
+    if needed:
+        print(f"WARNING: {len(needed)} modes are missing, the total may be too"
+              " low:")
+        print(", ".join(str(i) for i in needed))
+
+
 # Initialization of the accumulators
 g_meV_tot = 0.0
 mat_tot = None
+missing = {}
 
 print(f"Molecule: {MOLECULE}")
 
@@ -116,6 +183,7 @@ for imode, frq in enumerate(freqs_cm1):
             f"Mode {imode}: Symmetry data missing "
             f"(index {imode+6} out of bounds)."
         )
+        missing[imode] = None
         continue
 
     s1 = sym1[imode + 6]
@@ -125,6 +193,7 @@ for imode, frq in enumerate(freqs_cm1):
     # Check for file existence before calculation
     if not gpath.exists():
         print(f"Mode {imode:3d}: File {gpath.name} not found -> NaN")
+        missing[imode] = irrep(s2)
         continue
 
     try:
@@ -144,10 +213,12 @@ for imode, frq in enumerate(freqs_cm1):
     except Exception as e:
         logging.debug(f"Error processing mode {imode}: {e}")
         print(f"Mode {imode:3d}: Calculation error -> NaN")
+        missing[imode] = irrep(s2)
 
 # Displaying the global results
 print("\n" + "=" * 40)
 print(f"Total EPC parameter: {g_meV_tot:4.4f} meV")
+print_missing(missing, MOLECULE)
 print("=" * 40)
 
 if mat_tot is not None:
