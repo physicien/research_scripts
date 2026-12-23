@@ -41,6 +41,9 @@ All scripts follow the same pattern: source `bash_functions.sh`, copy inputs to 
 |---|---|
 | `epc_array_beDeft.sbatch` | SLURM array job: for each normal mode index, generates displaced geometries, runs DFT, and computes coupling matrix elements `g_mn` via central-difference numerical differentiation |
 | `disp_single_mode.py` | Pre-processing: parses ORCA frequency output, computes Cartesian displacements along a specified normal mode, writes beDeft-format `.inp` files for equilibrium and displaced geometries |
+| `post_beDeft/epc.py` | Post-processing: total electron-phonon coupling (meV) and its matrix, summed over the modes with a `g_mn` file |
+| `post_beDeft/mat_parser.py` | Parser for the matrices written by beDeft |
+| `post_beDeft/sym_parser.py` | Parser for the vibrational symmetry labels of an ORCA frequency output |
 
 ## `parsers/` — Data extraction from ORCA output
 
